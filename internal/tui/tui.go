@@ -134,6 +134,7 @@ func NewModel() *Model {
 	m.colorDepthList.Styles.FilterCursor = focus
 	m.colorDepthList.SetShowPagination(false)
 	m.colorDepthList.SetShowFilter(false)
+	m.colorDepthList.SetFilteringEnabled(false)
 	m.colorDepthList.SetShowHelp(false)
 	m.colorDepthList.SetShowStatusBar(false)
 	m.colorDepthList.SetShowTitle(false)
@@ -151,6 +152,7 @@ func NewModel() *Model {
 	m.timingList.Styles.FilterCursor = focus
 	m.timingList.SetShowPagination(false)
 	m.timingList.SetShowFilter(false)
+	m.timingList.SetFilteringEnabled(false)
 	m.timingList.SetShowHelp(false)
 	m.timingList.SetShowStatusBar(false)
 	m.timingList.SetShowTitle(false)
@@ -175,6 +177,7 @@ func NewModel() *Model {
 	m.displayPortList.Styles.FilterCursor = focus
 	m.displayPortList.SetShowPagination(false)
 	m.displayPortList.SetShowFilter(false)
+	m.displayPortList.SetFilteringEnabled(false)
 	m.displayPortList.SetShowHelp(false)
 	m.displayPortList.SetShowStatusBar(false)
 	m.displayPortList.SetShowTitle(false)
@@ -199,6 +202,7 @@ func NewModel() *Model {
 	m.hdmiList.Styles.FilterCursor = focus
 	m.hdmiList.SetShowPagination(false)
 	m.hdmiList.SetShowFilter(false)
+	m.hdmiList.SetFilteringEnabled(false)
 	m.hdmiList.SetShowHelp(false)
 	m.hdmiList.SetShowStatusBar(false)
 	m.hdmiList.SetShowTitle(false)
@@ -243,6 +247,7 @@ func NewModel() *Model {
 	m.presetList.Styles.FilterCursor = focus
 	m.presetList.SetShowPagination(false)
 	m.presetList.SetShowFilter(false)
+	m.presetList.SetFilteringEnabled(false)
 	m.presetList.SetShowHelp(false)
 	m.presetList.SetShowStatusBar(false)
 	m.presetList.SetShowTitle(false)
