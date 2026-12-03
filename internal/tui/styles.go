@@ -9,10 +9,11 @@ var (
 	subtleColor    = lipgloss.AdaptiveColor{Light: "#D9DCCF", Dark: "#383838"}
 	highlightColor = lipgloss.AdaptiveColor{Light: "#874BFD", Dark: "#7D56F4"}
 
-	subtle    = lipgloss.NewStyle().Foreground(subtleColor)
-	highlight = lipgloss.NewStyle().Foreground(highlightColor)
-	focus     = highlight
-	normal    = lipgloss.NewStyle()
+	subtle          = lipgloss.NewStyle().Foreground(subtleColor)
+	highlight       = lipgloss.NewStyle().Foreground(highlightColor)
+	focus           = highlight
+	normal          = lipgloss.NewStyle()
+	validationError = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#B91C1C", Dark: "#F87171"})
 
 	footer = lipgloss.NewStyle().
 		BorderStyle(lipgloss.NormalBorder()).

@@ -29,7 +29,8 @@ const (
 )
 
 type Model struct {
-	d video.Display
+	d          video.Display
+	displayErr error
 
 	screenWidth   int
 	screenHeight  int
@@ -402,9 +403,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.updateDisplay()
 
 	m.displayPortTable = m.displayPortTable.ClearRows()
-	m.displayPortTable = m.displayPortTable.Rows(m.displayPortTableData()...)
 	m.hdmiTable = m.hdmiTable.ClearRows()
-	m.hdmiTable = m.hdmiTable.Rows(m.hdmiTableData()...)
+	if m.displayErr == nil {
+		m.displayPortTable = m.displayPortTable.Rows(m.displayPortTableData()...)
+		m.hdmiTable = m.hdmiTable.Rows(m.hdmiTableData()...)
+	}
 
 	return m, tea.Batch(cmds...)
 }
@@ -423,9 +426,17 @@ func (m *Model) updateScreen(w, h int) {
 }
 
 func (m Model) View() string {
+	var displayPortContent, hdmiContent string
+	if m.displayErr == nil {
+		displayPortContent = m.displayPortTable.Render()
+		hdmiContent = m.hdmiTable.Render()
+	} else {
+		displayPortContent = "Enter valid display settings\nto see compatibility."
+		hdmiContent = displayPortContent
+	}
 	m.displayCell.SetContent(renderCellContent("Display", m.displayCell, m.renderDisplayContent()))
-	m.displayPortCell.SetContent(renderCellContent("Display Port", m.displayPortCell, m.displayPortTable.Render()))
-	m.hdmiCell.SetContent(renderCellContent("HDMI", m.hdmiCell, m.hdmiTable.Render()))
+	m.displayPortCell.SetContent(renderCellContent("Display Port", m.displayPortCell, displayPortContent))
+	m.hdmiCell.SetContent(renderCellContent("HDMI", m.hdmiCell, hdmiContent))
 	return m.flexbox.Render()
 }
 
@@ -457,6 +468,10 @@ func (m Model) renderDisplayContent() string {
 		displayContent.WriteString("@ ")
 		displayContent.WriteString(m.inputs[2].View())
 		displayContent.WriteString("Hz")
+		if m.displayErr != nil {
+			displayContent.WriteString("\n")
+			displayContent.WriteString(validationError.Render(m.displayErr.Error()))
+		}
 		displayContent.WriteString("\n\n\n")
 		displayContent.WriteString(line.Render("Color Depth"))
 		displayContent.WriteString("\n")
@@ -492,11 +507,15 @@ func (m Model) renderDisplayContent() string {
 		displayContent.WriteString("\n")
 		displayContent.WriteString(line.Render(strings.Repeat(" ", 32)))
 		displayContent.WriteString("\n\n")
-		displayContent.WriteString(normal.Render("Bandwidth: "))
-		displayContent.WriteString(highlight.Render(m.d.Bandwidth().String()))
-		displayContent.WriteString("\n\n")
-		displayContent.WriteString(normal.Render("DSC: "))
-		displayContent.WriteString(highlight.Render(m.d.DSC().String()))
+		if m.displayErr == nil {
+			displayContent.WriteString(normal.Render("Bandwidth: "))
+			displayContent.WriteString(highlight.Render(m.d.Bandwidth().String()))
+			displayContent.WriteString("\n\n")
+			displayContent.WriteString(normal.Render("DSC: "))
+			displayContent.WriteString(highlight.Render(m.d.DSC().String()))
+		} else {
+			displayContent.WriteString(normal.Render("Bandwidth: unavailable\n\nDSC: unavailable"))
+		}
 		keyBinds = displayKeyBinds
 	}
 	if len(keyBinds) > 0 {
@@ -634,21 +653,22 @@ func (m Model) hdmiRow(hdmi video.HDMI, mode video.TransmissionMode) []string {
 
 func (m *Model) updateDisplay() {
 	d, err := m.getDisplay()
+	m.displayErr = err
 	if err == nil {
 		m.d = d
 	}
 }
 
 func (m Model) getDisplay() (video.Display, error) {
-	width, err := strconv.Atoi(m.inputs[0].Value())
+	width, err := parsePositiveInt("Width", m.inputs[0].Value())
 	if err != nil {
 		return video.Display{}, err
 	}
-	height, err := strconv.Atoi(m.inputs[1].Value())
+	height, err := parsePositiveInt("Height", m.inputs[1].Value())
 	if err != nil {
 		return video.Display{}, err
 	}
-	refreshRate, err := strconv.Atoi(m.inputs[2].Value())
+	refreshRate, err := parsePositiveInt("Refresh rate", m.inputs[2].Value())
 	if err != nil {
 		return video.Display{}, err
 	}
@@ -659,6 +679,14 @@ func (m Model) getDisplay() (video.Display, error) {
 		ColorDepth:  m.colorDepthItems[m.colorDepthList.GlobalIndex()].(colorDepthListItem).colorDepth,
 		Timing:      m.timingItems[m.timingList.GlobalIndex()].(timingListItem).timing,
 	}, nil
+}
+
+func parsePositiveInt(field, value string) (int, error) {
+	n, err := strconv.Atoi(value)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer", field)
+	}
+	return n, nil
 }
 
 func (m *Model) applyPreset(p video.Preset) {
