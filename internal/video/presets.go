@@ -1,6 +1,6 @@
 package video
 
-// Preset gives a display configuration a name for selection in the TUI.
+// Preset gives a display configuration a name for selection in either interface.
 type Preset struct {
 	Name    string
 	Display Display

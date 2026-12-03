@@ -149,8 +149,8 @@ type CVTRBTiming struct {
 // Calculate derives frame totals and a rounded pixel clock using CVT 1.2.
 // Dimensions, refresh rate, HGranularity, and ClockStep must be positive, and
 // MinVBlankMicroseconds * RefreshRate must be less than 1,000,000 so a frame has
-// time for active video. The TUI's numeric limits satisfy these bounds for the
-// configured CVTRB and CVTRBv2 variants.
+// time for active video. The shared calculator's numeric limits satisfy these
+// bounds for the configured CVTRB and CVTRBv2 variants.
 func (t CVTRBTiming) Calculate(d Display) TimingParameters {
 	// VESA CVT 1.2, sections 5.2 and 5.4, for progressive timings without margins.
 	width := d.Width / t.HGranularity * t.HGranularity

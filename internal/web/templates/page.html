@@ -1,0 +1,184 @@
+{{define "page"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Calculate video bandwidth and compare modeled DisplayPort and HDMI link capacities.">
+  <title>GVBC · Video bandwidth calculator</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#display-form">Skip to calculator</a>
+  <main class="page-shell">
+    <header class="app-header">
+      <h1 class="app-title">
+        <svg class="app-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M3 19V9h5v10H3Zm8 5V4h5v20h-5Zm8-8v-4h5v4h-5Z" fill="currentColor"/></svg>
+        GVBC<span class="sr-only"> — Video Bandwidth Calculator</span>
+      </h1>
+    </header>
+    <p id="request-error" class="request-error" role="alert" hidden>Results could not be updated. Check that the server is running, then try Calculate again.</p>
+    {{template "calculator" .}}
+  </main>
+</body>
+</html>
+{{end}}
+
+{{define "calculator"}}
+<div id="calculator" class="calculator-layout">
+  <section class="panel display-panel" aria-labelledby="display-heading">
+    <h2 class="panel-heading" id="display-heading">Display</h2>
+    <div class="display-content">
+      <form id="display-form" method="post" action="/calculate" novalidate
+        hx-post="/calculate" hx-target="#results" hx-swap="outerHTML"
+        hx-trigger="submit, input[event.target.matches('input')] delay:300ms, change[event.target.matches('.live-select')]"
+        hx-sync="this:replace" hx-indicator="#pending">
+        <button class="button-primary" type="submit">Calculate</button>
+        <fieldset class="resolution-field">
+          <legend>Resolution @ Refresh Rate</legend>
+          <div class="resolution-inputs">
+            <div class="field">
+              <label class="sr-only" for="width">Width in pixels</label>
+              <input id="width" name="width" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="{{.Input.Width}}" aria-describedby="error-width" autocomplete="off">
+              <span class="field-error" id="error-width" aria-live="polite">{{index .Errors "width"}}</span>
+            </div>
+            <span class="input-separator" aria-hidden="true">×</span>
+            <div class="field">
+              <label class="sr-only" for="height">Height in pixels</label>
+              <input id="height" name="height" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="{{.Input.Height}}" aria-describedby="error-height" autocomplete="off">
+              <span class="field-error" id="error-height" aria-live="polite">{{index .Errors "height"}}</span>
+            </div>
+            <span class="input-separator" aria-hidden="true">@</span>
+            <div class="field">
+              <label class="sr-only" for="refresh_rate">Refresh rate in Hz</label>
+              <input id="refresh_rate" name="refresh_rate" type="number" inputmode="numeric" min="1" max="999" step="1" required value="{{.Input.RefreshRate}}" aria-describedby="error-refresh_rate" autocomplete="off">
+              <span class="field-error" id="error-refresh_rate" aria-live="polite">{{index .Errors "refresh_rate"}}</span>
+            </div>
+            <span class="input-separator" aria-hidden="true">Hz</span>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="color_depth">Color depth</label>
+          <select id="color_depth" class="live-select" name="color_depth" aria-describedby="error-color_depth">
+            {{range .ColorDepths}}<option value="{{.Value}}"{{if eq .Value $.Input.ColorDepth}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <span class="field-error" id="error-color_depth" aria-live="polite">{{index .Errors "color_depth"}}</span>
+        </div>
+        <div class="field">
+          <label for="timing">Timing</label>
+          <select id="timing" class="live-select" name="timing" aria-describedby="error-timing">
+            {{range .Timings}}<option value="{{.Value}}"{{if eq .Value $.Input.Timing}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <span class="field-error" id="error-timing" aria-live="polite">{{index .Errors "timing"}}</span>
+        </div>
+        <div class="field">
+          <label for="displayport">DisplayPort</label>
+          <select id="displayport" class="live-select" name="displayport" aria-describedby="error-displayport">
+            {{range .DisplayPorts}}<option value="{{.Value}}"{{if eq .Value $.DisplayPort}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <span class="field-error" id="error-displayport" aria-live="polite">{{index .Errors "displayport"}}</span>
+        </div>
+        <div class="field">
+          <label for="hdmi">HDMI</label>
+          <select id="hdmi" class="live-select" name="hdmi" aria-describedby="error-hdmi">
+            {{range .HDMIs}}<option value="{{.Value}}"{{if eq .Value $.HDMI}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <span class="field-error" id="error-hdmi" aria-live="polite">{{index .Errors "hdmi"}}</span>
+        </div>
+        <div class="field preset-field">
+          <label for="preset">Preset</label>
+          <div class="preset-controls">
+            <select id="preset" name="preset" aria-describedby="error-preset">
+              <option value="">Choose a preset</option>
+              {{range .Presets}}<option value="{{.Value}}"{{if eq .Value $.Preset}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+            <button type="submit" formaction="/preset" formnovalidate>Apply</button>
+          </div>
+          <span class="field-error" id="error-preset" aria-live="polite">{{index .Errors "preset"}}</span>
+        </div>
+        <span id="pending" class="htmx-indicator sr-only" role="status">Calculating…</span>
+      </form>
+      {{template "bandwidth" .}}
+    </div>
+  </section>
+  {{template "results" .}}
+</div>
+{{end}}
+
+{{define "bandwidth"}}
+<div id="bandwidth-content" aria-live="polite">{{template "bandwidth-values" .}}</div>
+{{end}}
+
+{{define "bandwidth-values"}}
+<dl class="bandwidth-values">
+  <div><dt>Bandwidth</dt><dd>{{if .Result}}{{.Result.Bandwidth}}{{else}}Unavailable{{end}}</dd></div>
+  <div><dt>DSC</dt><dd>{{if .Result}}{{.Result.CompressedBandwidth}}{{else}}Unavailable{{end}}</dd></div>
+</dl>
+{{end}}
+
+{{define "bandwidth-update"}}
+<div id="bandwidth-content" aria-live="polite" hx-swap-oob="innerHTML">{{template "bandwidth-values" .}}</div>
+{{end}}
+
+{{define "results"}}
+<section id="results" class="interface-panels" aria-live="polite" aria-label="Link compatibility results">
+  <section class="panel table-panel" aria-labelledby="displayport-heading">
+    <h2 class="panel-heading" id="displayport-heading">DisplayPort</h2>
+    {{if .Result}}
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="displayport-heading">
+      <table aria-labelledby="displayport-heading">
+        {{template "table-head"}}
+        <tbody>{{template "table-rows" .Result.DisplayPortRows}}</tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="invalid-result">Enter a valid display signal.</p>
+    {{end}}
+  </section>
+  <section class="panel table-panel" aria-labelledby="hdmi-heading">
+    <h2 class="panel-heading" id="hdmi-heading">HDMI</h2>
+    {{if .Result}}
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hdmi-heading">
+      <table aria-labelledby="hdmi-heading">
+        {{template "table-head"}}
+        <tbody>{{template "table-rows" .Result.HDMIRows}}</tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="invalid-result">Enter a valid display signal.</p>
+    {{end}}
+  </section>
+</section>
+{{end}}
+
+{{define "table-head"}}
+<thead><tr><th scope="col">Version</th><th scope="col">Mode</th><th scope="col" class="numeric">Max</th><th scope="col" class="numeric">Effective</th><th scope="col" class="numeric">Usage</th><th scope="col">HDR</th><th scope="col">Status</th></tr></thead>
+{{end}}
+
+{{define "table-rows"}}
+{{range .}}
+<tr>
+  <th scope="row">{{.Version}}</th>
+  <td>{{.Mode}}</td>
+  <td class="numeric">{{.Maximum}}</td>
+  <td class="numeric">{{.Effective}}</td>
+  <td class="numeric">{{.Usage}}</td>
+  <td>{{.HDR}}</td>
+  <td><span class="status-label {{.StatusClass}}">{{if eq .StatusClass "fit"}}<span aria-hidden="true">✅</span><span class="sr-only">Compatible</span>{{else}}<span aria-hidden="true">{{if eq .StatusClass "dsc"}}❗{{else}}❌{{end}}</span> ({{.Status}}){{end}}</span></td>
+</tr>
+{{end}}
+{{end}}
+
+{{define "field-errors"}}
+<span class="field-error" id="error-width" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "width"}}</span>
+<span class="field-error" id="error-height" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "height"}}</span>
+<span class="field-error" id="error-refresh_rate" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "refresh_rate"}}</span>
+<span class="field-error" id="error-color_depth" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "color_depth"}}</span>
+<span class="field-error" id="error-timing" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "timing"}}</span>
+<span class="field-error" id="error-displayport" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "displayport"}}</span>
+<span class="field-error" id="error-hdmi" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "hdmi"}}</span>
+<span class="field-error" id="error-preset" aria-live="polite" hx-swap-oob="outerHTML">{{index .Errors "preset"}}</span>
+{{end}}

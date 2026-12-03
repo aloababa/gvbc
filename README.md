@@ -1,12 +1,12 @@
 # Go Video Bandwidth Calculator
 
-Go Video Bandwidth Calculator (`gvbc`) estimates video bandwidth from resolution, refresh rate, color depth, and timing. Its terminal interface compares the result with modeled DisplayPort and HDMI link capacities, including an estimated Display Stream Compression (DSC) requirement.
+Go Video Bandwidth Calculator (`gvbc`) estimates video bandwidth from resolution, refresh rate, color depth, and timing. Its terminal and web interfaces compare the result with modeled DisplayPort and HDMI link capacities, including an estimated Display Stream Compression (DSC) requirement. Both interfaces use the same calculation and compatibility logic.
 
 ![Demo](./demo.gif)
 
 ## Installation
 
-You need Go **1.26.0 or later** and a terminal at least **170 columns wide and 40 rows high**.
+You need Go **1.26.0 or later**. The terminal interface requires at least **170 columns and 40 rows**; the web interface adapts to smaller browser windows.
 
 ```bash
 go install github.com/aloababa/gvbc@latest
@@ -23,13 +23,17 @@ go build -o gvbc .
 ./gvbc
 ```
 
-Smaller terminal windows show a resize prompt. Form keys are ignored until the window is large enough; resizing back restores the current form or picker. Ctrl+C remains available.
+Running `gvbc` without a subcommand starts the terminal interface. To start the web interface, run `gvbc web` and open [http://127.0.0.1:8080](http://127.0.0.1:8080) in your browser. The binary includes its templates, CSS, and a pinned htmx asset, so the web interface works without an internet connection.
 
 ## Usage
 
 The initial configuration is **3840×2160 at 144 Hz, 10 bpc, CVT-RBv2**. Edit the numeric fields directly or use a preset for common 1080p, 1440p, 4K, and 8K configurations.
 
-Width, height, and refresh rate must be positive integers. Width and height accept up to four digits; refresh rate accepts three. Empty, zero, negative, or non-integer values show a field-specific error and hide calculated results until corrected. Applying a preset also restores valid inputs.
+Width and height must be integers from **1 to 9999**, and refresh rate must be an integer from **1 to 999 Hz**. Empty, zero, negative, non-integer, or out-of-range values show a field-specific error and hide calculated results until corrected. Applying a preset also restores valid inputs.
+
+### Terminal interface
+
+Smaller terminal windows show a resize prompt. Form keys are ignored until the window is large enough; resizing back restores the current form or picker. Ctrl+C remains available.
 
 | Context | Key | Action |
 |---|---|---|
@@ -44,7 +48,7 @@ Width, height, and refresh rate must be positive integers. Width and height acce
 
 Regular picker changes take effect as you navigate; Escape does not undo them. Presets require Enter to apply. Only one picker can be open, `p` is ignored in other pickers, and list filtering is disabled.
 
-### Command-line flags
+### Terminal command-line flags
 
 ```bash
 gvbc -h
@@ -59,6 +63,22 @@ gvbc -debug -log-file debug.log
 | `-log-file` | `debug.log` | Log destination when debug logging is enabled |
 
 `-fps` controls terminal redraws. The refresh-rate field inside the app controls the video bandwidth calculation.
+
+### Web interface
+
+```bash
+gvbc web
+gvbc web --addr 127.0.0.1:9090
+gvbc web -h
+```
+
+`--addr` sets the HTTP listening address and defaults to `127.0.0.1:8080`, accessible from the same computer. Use another address when you want the server to listen on a different interface or port. Ctrl+C gracefully stops the server.
+
+Edit the display fields to update results after a short typing delay. Color-depth, timing, and interface-version selections update results immediately. Select a preset and press **Apply** to fill the display fields. The **Calculate** button also submits the form, including when JavaScript is disabled.
+
+Each request includes the current form values, and the server validates numeric limits and supported selections before calculating. Browser tabs keep independent configurations. The layout stacks on narrow screens, and wide result tables can be scrolled horizontally.
+
+The web interface follows the TUI's three-panel layout: display settings with Bandwidth and DSC on the left, and equal-height DisplayPort and HDMI tables on the right. It uses the same purple highlights, thin rounded borders, and monospace typography. Its light and dark colors follow your browser's color-scheme preference.
 
 ## Reading the results
 
@@ -88,15 +108,21 @@ The app does not read EDID, inspect connected hardware or cables, or negotiate D
 
 ## Development
 
-`main.go` handles flags, logging, and program startup. `internal/video` contains timing calculations, interface capabilities, and presets. `internal/tui` handles input, validation, picker state, layout, and result presentation.
+`main.go` handles command selection, flags, logging, and program startup. `internal/video` contains timing calculations, interface capabilities, and presets. `internal/calculator` provides shared input validation and compatibility results. `internal/tui` handles terminal input, picker state, layout, and presentation. `internal/web` serves HTML templates and static assets with Go's `net/http` and `html/template`; htmx updates the displayed results.
+
+There is no frontend build step. See [browser assets](internal/web/ASSETS.md) for the bundled htmx version, license, and upgrade procedure. Rebuild or restart `go run . web` after changing embedded templates or assets.
 
 ```bash
 go build ./...
 go vet ./...
 go test ./...
+
+# Run either interface from a checkout.
+go run .
+go run . web --addr 127.0.0.1:8080
 ```
 
-There are currently no committed automated tests; `go test ./...` checks that the packages compile. When changing calculations or TUI behavior, also verify representative inputs, picker navigation, invalid-input recovery, and terminal resizing interactively.
+There are currently no committed automated tests; `go test ./...` checks that the packages compile. When changing calculations or TUI behavior, also verify representative inputs, picker navigation, invalid-input recovery, and terminal resizing interactively. For web changes, check live updates, preset application, interface filters, invalid-input recovery, narrow layouts, and ordinary form submission with JavaScript disabled. Compare equivalent configurations in both interfaces.
 
 ## License
 
