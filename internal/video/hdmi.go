@@ -116,7 +116,7 @@ func (m HDMITransmissionMode) EffectiveBandwidth() cunits.Speed {
 }
 
 func (m HDMITransmissionMode) MaxCompressedBandwidth(colorDepth ColorDepth) cunits.Speed {
-	return cunits.Speed{Bits: m.EffectiveBandwidth().Bits * cunits.Bits(float64(colorDepth)/8)}
+	return cunits.Speed{Bits: cunits.Bits(float64(m.EffectiveBandwidth().Bits) * float64(colorDepth) / 8)}
 }
 
 func (m HDMITransmissionMode) Usage(bandwidth cunits.Speed) float64 {

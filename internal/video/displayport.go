@@ -88,7 +88,7 @@ func (m DisplayPortTransmissionMode) EffectiveBandwidth() cunits.Speed {
 }
 
 func (m DisplayPortTransmissionMode) MaxCompressedBandwidth(colorDepth ColorDepth) cunits.Speed {
-	return cunits.Speed{Bits: m.EffectiveBandwidth().Bits * cunits.Bits(float64(colorDepth)/8)}
+	return cunits.Speed{Bits: cunits.Bits(float64(m.EffectiveBandwidth().Bits) * float64(colorDepth) / 8)}
 }
 
 func (m DisplayPortTransmissionMode) Usage(bandwidth cunits.Speed) float64 {
