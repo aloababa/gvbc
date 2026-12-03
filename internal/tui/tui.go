@@ -615,7 +615,10 @@ func (m Model) hdmiRow(hdmi video.HDMI, mode video.TransmissionMode) []string {
 		hdr = "No"
 	}
 	var status string
-	if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
+	if !hdmi.CanColorDepth(m.d.ColorDepth) {
+		status = "❌ (Color depth)"
+		hdr = "No"
+	} else if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
 		status = "✅"
 	} else {
 		if hdmi.DSC {

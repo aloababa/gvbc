@@ -7,10 +7,15 @@ import (
 )
 
 type HDMI struct {
-	Version string
-	DSC     bool
-	HDR     bool
-	Modes   []TransmissionMode
+	Version       string
+	DSC           bool
+	HDR           bool
+	MaxColorDepth ColorDepth
+	Modes         []TransmissionMode
+}
+
+func (h HDMI) CanColorDepth(colorDepth ColorDepth) bool {
+	return colorDepth >= colorDepth8bit && colorDepth <= h.MaxColorDepth
 }
 
 func (h HDMI) CanHDR(colorDepth ColorDepth) bool {
@@ -28,65 +33,73 @@ func HDMIVersions() []HDMI {
 
 var hdmiVersions = []HDMI{
 	{
-		Version: "2.2",
-		DSC:     true,
-		HDR:     true,
+		Version:       "2.2",
+		MaxColorDepth: colorDepth16bit,
+		DSC:           true,
+		HDR:           true,
 		Modes: []TransmissionMode{
 			frl9g, frl18g, frl24g, frl32g, frl40g, frl48g, frl64g, frl80g, frl96g,
 		},
 	},
 	{
-		Version: "2.1",
-		DSC:     true,
-		HDR:     true,
+		Version:       "2.1",
+		MaxColorDepth: colorDepth16bit,
+		DSC:           true,
+		HDR:           true,
 		Modes: []TransmissionMode{
 			frl9g, frl18g, frl24g, frl32g, frl40g, frl48g,
 		},
 	},
 	{
-		Version: "2.0",
-		DSC:     false,
-		HDR:     true,
+		Version:       "2.0",
+		MaxColorDepth: colorDepth16bit,
+		DSC:           false,
+		HDR:           true,
 		Modes: []TransmissionMode{
 			tmds165, tmds340, tmds600,
 		},
 	},
 	{
-		Version: "1.4",
-		DSC:     false,
-		HDR:     false,
+		Version:       "1.4",
+		MaxColorDepth: colorDepth16bit,
+		DSC:           false,
+		HDR:           false,
 		Modes: []TransmissionMode{
 			tmds165, tmds340,
 		},
 	},
 	{
-		Version: "1.3",
-		DSC:     false,
-		HDR:     false,
+		Version:       "1.3",
+		MaxColorDepth: colorDepth16bit,
+		DSC:           false,
+		HDR:           false,
 		Modes: []TransmissionMode{
 			tmds165, tmds340,
 		},
 	},
 	{
-		Version: "1.2",
-		DSC:     false,
-		HDR:     false,
+		Version:       "1.2",
+		MaxColorDepth: colorDepth8bit,
+		DSC:           false,
+		HDR:           false,
 		Modes: []TransmissionMode{
 			tmds165,
 		},
 	},
 	{
-		Version: "1.1",
-		DSC:     false,
-		HDR:     false,
+		Version:       "1.1",
+		MaxColorDepth: colorDepth8bit,
+		DSC:           false,
+		HDR:           false,
 		Modes: []TransmissionMode{
 			tmds165,
 		},
 	},
 	{
-		Version: "1.0",
-		DSC:     false,
-		HDR:     false,
+		Version:       "1.0",
+		MaxColorDepth: colorDepth8bit,
+		DSC:           false,
+		HDR:           false,
 		Modes: []TransmissionMode{
 			tmds165,
 		},
