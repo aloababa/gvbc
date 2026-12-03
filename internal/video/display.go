@@ -28,12 +28,12 @@ func (d Display) EffectiveFrameSize() int {
 	return d.Timing.EffectiveFrameSize(d)
 }
 
-func (d Display) EffectivePixelRate() int {
-	return d.EffectiveFrameSize() * d.RefreshRate
+func (d Display) EffectivePixelRate() uint64 {
+	return uint64(d.EffectiveFrameSize()) * uint64(d.RefreshRate)
 }
 
 func (d Display) Bandwidth() cunits.Speed {
-	return cunits.Speed{Bits: cunits.Bits(d.EffectivePixelRate() * int(d.ColorDepth))}
+	return cunits.Speed{Bits: cunits.Bits(d.EffectivePixelRate() * uint64(d.ColorDepth))}
 }
 
 func (d Display) DSC() cunits.Speed {
