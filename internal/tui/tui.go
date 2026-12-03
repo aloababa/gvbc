@@ -17,6 +17,17 @@ import (
 	"github.com/charmbracelet/lipgloss/table"
 )
 
+type pickerState int
+
+const (
+	pickerNone pickerState = iota
+	pickerColorDepth
+	pickerTiming
+	pickerDisplayPort
+	pickerHDMI
+	pickerPresets
+)
+
 type Model struct {
 	d video.Display
 
@@ -34,27 +45,23 @@ type Model struct {
 
 	inputs []textinput.Model
 
-	colorDepthItems    []list.Item
-	colorDepthList     list.Model
-	showColorDepthList bool
+	colorDepthItems []list.Item
+	colorDepthList  list.Model
 
-	timingItems    []list.Item
-	timingList     list.Model
-	showTimingList bool
+	timingItems []list.Item
+	timingList  list.Model
 
-	displayPortItems    []list.Item
-	displayPortList     list.Model
-	showDisplayPortList bool
+	displayPortItems []list.Item
+	displayPortList  list.Model
 
-	hdmiItems    []list.Item
-	hdmiList     list.Model
-	showHdmiList bool
+	hdmiItems []list.Item
+	hdmiList  list.Model
 
-	presetItems    []list.Item
-	presetList     list.Model
-	showPresetList bool
+	presetItems []list.Item
+	presetList  list.Model
 
-	focusIndex int
+	activePicker pickerState
+	focusIndex   int
 }
 
 func NewModel() *Model {
@@ -292,9 +299,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+c":
 			return m, tea.Quit
 		case "tab", "up", "down":
-			if !m.showColorDepthList && !m.showTimingList &&
-				!m.showDisplayPortList && !m.showHdmiList &&
-				!m.showPresetList {
+			if m.activePicker == pickerNone {
 				if s == "up" {
 					m.focusIndex--
 				} else {
@@ -321,67 +326,70 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Batch(cmds...)
 			}
 		case "enter":
-			if m.showPresetList {
+			switch m.activePicker {
+			case pickerPresets:
 				m.applyPreset(m.presetItems[m.presetList.GlobalIndex()].(presetListItem).preset)
-				m.tooglePresetList()
+				m.activePicker = pickerNone
 				m.presetList.Select(0)
-			} else {
+			case pickerNone:
 				switch m.focusIndex {
 				case 3:
-					m.toogleColorDepthList()
+					m.activePicker = pickerColorDepth
 				case 4:
-					m.toogleTimingList()
+					m.activePicker = pickerTiming
 				case 5:
-					m.toogleDisplayPortList()
+					m.activePicker = pickerDisplayPort
 				case 6:
-					m.toogleHdmiList()
+					m.activePicker = pickerHDMI
 				}
+				return m, nil
+			default:
+				m.activePicker = pickerNone
 				return m, nil
 			}
 		case "p":
-			m.tooglePresetList()
+			switch m.activePicker {
+			case pickerNone:
+				m.activePicker = pickerPresets
+			case pickerPresets:
+				m.activePicker = pickerNone
+			default:
+				return m, nil
+			}
 			m.presetList.Select(0)
 			return m, nil
 		case "esc":
-			if m.showColorDepthList {
-				m.toogleColorDepthList()
-			} else if m.showTimingList {
-				m.toogleTimingList()
-			} else if m.showDisplayPortList {
-				m.toogleDisplayPortList()
-			} else if m.showHdmiList {
-				m.toogleHdmiList()
-			} else if m.showPresetList {
-				m.tooglePresetList()
+			if m.activePicker == pickerPresets {
 				m.presetList.Select(0)
 			}
+			m.activePicker = pickerNone
 			return m, nil
 		}
 	}
 
 	var cmd tea.Cmd
 	cmds := make([]tea.Cmd, 0, len(m.inputs)+5)
-	if !m.showPresetList {
-		switch m.focusIndex {
-		case 0, 1, 2:
+	switch m.activePicker {
+	case pickerNone:
+		if m.focusIndex < len(m.inputs) {
 			for i := range m.inputs {
 				m.inputs[i], cmd = m.inputs[i].Update(msg)
 				cmds = append(cmds, cmd)
 			}
-		case 3:
-			m.colorDepthList, cmd = m.colorDepthList.Update(msg)
-			cmds = append(cmds, cmd)
-		case 4:
-			m.timingList, cmd = m.timingList.Update(msg)
-			cmds = append(cmds, cmd)
-		case 5:
-			m.displayPortList, cmd = m.displayPortList.Update(msg)
-			cmds = append(cmds, cmd)
-		case 6:
-			m.hdmiList, cmd = m.hdmiList.Update(msg)
-			cmds = append(cmds, cmd)
 		}
-	} else {
+	case pickerColorDepth:
+		m.colorDepthList, cmd = m.colorDepthList.Update(msg)
+		cmds = append(cmds, cmd)
+	case pickerTiming:
+		m.timingList, cmd = m.timingList.Update(msg)
+		cmds = append(cmds, cmd)
+	case pickerDisplayPort:
+		m.displayPortList, cmd = m.displayPortList.Update(msg)
+		cmds = append(cmds, cmd)
+	case pickerHDMI:
+		m.hdmiList, cmd = m.hdmiList.Update(msg)
+		cmds = append(cmds, cmd)
+	case pickerPresets:
 		m.presetList, cmd = m.presetList.Update(msg)
 		cmds = append(cmds, cmd)
 	}
@@ -419,22 +427,23 @@ func (m Model) View() string {
 func (m Model) renderDisplayContent() string {
 	var keyBinds []keyBind
 	var displayContent strings.Builder
-	if m.showColorDepthList {
+	switch m.activePicker {
+	case pickerColorDepth:
 		displayContent.WriteString(m.colorDepthList.View())
 		keyBinds = listKeyBind
-	} else if m.showTimingList {
+	case pickerTiming:
 		displayContent.WriteString(m.timingList.View())
 		keyBinds = listKeyBind
-	} else if m.showDisplayPortList {
+	case pickerDisplayPort:
 		displayContent.WriteString(m.displayPortList.View())
 		keyBinds = listKeyBind
-	} else if m.showHdmiList {
+	case pickerHDMI:
 		displayContent.WriteString(m.hdmiList.View())
 		keyBinds = listKeyBind
-	} else if m.showPresetList {
+	case pickerPresets:
 		displayContent.WriteString(m.presetList.View())
 		keyBinds = presetKeyBind
-	} else {
+	default:
 		displayContent.WriteString(line.Render("Resolution @ Refresh Rate"))
 		displayContent.WriteString("\n")
 		displayContent.WriteString(m.inputs[0].View())
@@ -504,26 +513,6 @@ func renderCellContent(title string, cell *flexbox.Cell, content string) string 
 	b.WriteString(flexCellHeader.Render(title))
 	b.WriteString(flexCellFunc(cell).Render(content))
 	return b.String()
-}
-
-func (m *Model) toogleColorDepthList() {
-	m.showColorDepthList = !m.showColorDepthList
-}
-
-func (m *Model) toogleTimingList() {
-	m.showTimingList = !m.showTimingList
-}
-
-func (m *Model) toogleDisplayPortList() {
-	m.showDisplayPortList = !m.showDisplayPortList
-}
-
-func (m *Model) toogleHdmiList() {
-	m.showHdmiList = !m.showHdmiList
-}
-
-func (m *Model) tooglePresetList() {
-	m.showPresetList = !m.showPresetList
 }
 
 func (m Model) getLowestCompatibleMode(modes []video.TransmissionMode) video.TransmissionMode {
