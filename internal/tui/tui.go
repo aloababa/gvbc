@@ -249,8 +249,8 @@ func NewModel() *Model {
 			t.SetValue(defaults.Height)
 		case 2:
 			t.Blur()
-			t.CharLimit = 3
-			t.Width = 3
+			t.CharLimit = 4
+			t.Width = 4
 			t.SetValue(defaults.RefreshRate)
 		}
 		m.inputs[i] = t
