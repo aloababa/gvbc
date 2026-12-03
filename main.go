@@ -2,9 +2,10 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"io"
-	"log"
 	"log/slog"
+	"os"
 
 	"github.com/aloababa/gvbc/internal/tui"
 	tea "github.com/charmbracelet/bubbletea"
@@ -17,7 +18,8 @@ func main() {
 	flag.Parse()
 	err := run(*debug, *debugLogFile, *fps)
 	if err != nil {
-		log.Fatal(err)
+		fmt.Fprintf(os.Stderr, "run: %s\n", err.Error())
+		os.Exit(1)
 	}
 }
 
