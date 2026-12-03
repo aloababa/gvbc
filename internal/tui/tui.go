@@ -32,9 +32,8 @@ type Model struct {
 	d          video.Display
 	displayErr error
 
-	screenWidth   int
-	screenHeight  int
-	screenRefresh bool
+	screenWidth  int
+	screenHeight int
 
 	flexbox         *flexbox.HorizontalFlexBox
 	displayCell     *flexbox.Cell
@@ -87,7 +86,6 @@ func NewModel() *Model {
 	presets := video.Presets()
 
 	m := &Model{
-		screenRefresh:    true,
 		flexbox:          fb,
 		displayCell:      displayCell,
 		displayPortCell:  displayPortCell,
@@ -275,30 +273,11 @@ func (m Model) Init() tea.Cmd {
 	return textinput.Blink
 }
 
-type refreshScreen struct {
-	Width  int
-	Height int
-}
-
-func (m Model) refreshScreen(width, height int) func() tea.Msg {
-	return func() tea.Msg {
-		return refreshScreen{Width: width, Height: height}
-	}
-}
-
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case refreshScreen:
-		slog.Debug("received refreshScreen message")
-		m.updateScreen(msg.Width, msg.Height)
-		m.screenRefresh = false
-		return m, nil
 	case tea.WindowSizeMsg:
 		slog.Debug("received tea.WindowSizeMsg message")
 		m.updateScreen(msg.Width, msg.Height)
-		if m.screenRefresh {
-			return m, m.refreshScreen(msg.Width, msg.Height)
-		}
 		return m, nil
 	case tea.KeyMsg:
 		switch s := msg.String(); s {
@@ -417,11 +396,14 @@ func (m *Model) updateScreen(w, h int) {
 	m.screenHeight = h
 	m.flexbox.SetWidth(w)
 	m.flexbox.SetHeight(h)
-	m.colorDepthList.SetSize(m.displayCell.GetWidth(), m.displayCell.GetHeight()-10)
-	m.timingList.SetSize(m.displayCell.GetWidth(), m.displayCell.GetHeight()-10)
-	m.displayPortList.SetSize(m.displayCell.GetWidth(), m.displayCell.GetHeight()-10)
-	m.hdmiList.SetSize(m.displayCell.GetWidth(), m.displayCell.GetHeight()-10)
-	m.presetList.SetSize(m.displayCell.GetWidth(), m.displayCell.GetHeight()-10)
+	m.flexbox.ForceRecalculate()
+	listWidth := max(1, m.displayCell.GetWidth())
+	listHeight := max(1, m.displayCell.GetHeight()-10)
+	m.colorDepthList.SetSize(listWidth, listHeight)
+	m.timingList.SetSize(listWidth, listHeight)
+	m.displayPortList.SetSize(listWidth, listHeight)
+	m.hdmiList.SetSize(listWidth, listHeight)
+	m.presetList.SetSize(listWidth, listHeight)
 	slog.Debug("screen updated", slog.Int("width", w), slog.Int("height", h))
 }
 
