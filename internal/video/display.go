@@ -2,7 +2,6 @@ package video
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/hekmon/cunits/v3"
 )
@@ -25,11 +24,12 @@ func (d Display) FrameSize() int {
 }
 
 func (d Display) EffectiveFrameSize() int {
-	return d.Timing.EffectiveFrameSize(d)
+	timing := d.Timing.Calculate(d)
+	return timing.HorizontalTotal * timing.VerticalTotal
 }
 
 func (d Display) EffectivePixelRate() uint64 {
-	return uint64(d.EffectiveFrameSize()) * uint64(d.RefreshRate)
+	return d.Timing.Calculate(d).PixelClock
 }
 
 func (d Display) Bandwidth() cunits.Speed {
@@ -89,8 +89,14 @@ const (
 )
 
 type Timing interface {
-	EffectiveFrameSize(d Display) int
+	Calculate(d Display) TimingParameters
 	String() string
+}
+
+type TimingParameters struct {
+	HorizontalTotal int
+	VerticalTotal   int
+	PixelClock      uint64 // Hz
 }
 
 func Timings() []Timing {
@@ -98,13 +104,53 @@ func Timings() []Timing {
 }
 
 type CVTRBTiming struct {
-	Name   string
-	VMin   float64
-	HBlank int
+	Name                  string
+	MinVBlankMicroseconds uint64
+	HBlank                int
+	HGranularity          int
+	MinVFrontPorch        int
+	VSync                 int    // Zero selects the aspect-ratio-dependent RB sync width.
+	ClockStep             uint64 // Hz
 }
 
-func (t CVTRBTiming) EffectiveFrameSize(d Display) int {
-	return (d.Height + int(math.Ceil((float64(d.Height)*t.VMin)/(1/float64(d.RefreshRate)-t.VMin)))) * (d.Width + t.HBlank)
+func (t CVTRBTiming) Calculate(d Display) TimingParameters {
+	// VESA CVT 1.2, sections 5.2 and 5.4, for progressive timings without margins.
+	width := d.Width / t.HGranularity * t.HGranularity
+	vSync := t.VSync
+	if vSync == 0 {
+		vSync = cvtVSyncLines(width, d.Height)
+	}
+
+	// floor(VMin / HPeriod) + 1, expressed in integers to preserve exact
+	// boundaries. HPeriod = (1,000,000 / refresh - VMin) / height, in microseconds.
+	blankTimePerSecond := t.MinVBlankMicroseconds * uint64(d.RefreshRate)
+	vBlank := int(uint64(d.Height)*blankTimePerSecond/(1_000_000-blankTimePerSecond)) + 1
+	const minVBackPorch = 6
+	vBlank = max(vBlank, t.MinVFrontPorch+vSync+minVBackPorch)
+
+	timing := TimingParameters{
+		HorizontalTotal: width + t.HBlank,
+		VerticalTotal:   d.Height + vBlank,
+	}
+	pixelClock := uint64(timing.HorizontalTotal) * uint64(timing.VerticalTotal) * uint64(d.RefreshRate)
+	timing.PixelClock = pixelClock / t.ClockStep * t.ClockStep
+	return timing
+}
+
+func cvtVSyncLines(width, height int) int {
+	// Match nominal aspect ratios after rounding to RB's eight-pixel cells.
+	switch {
+	case width == height*4/3/8*8:
+		return 4
+	case width == height*16/9/8*8:
+		return 5
+	case width == height*16/10/8*8:
+		return 6
+	case width == 1280 && (height == 1024 || height == 768):
+		return 7
+	default:
+		return 10
+	}
 }
 
 func (t CVTRBTiming) String() string {
@@ -121,15 +167,22 @@ func CVTRBv2() Timing {
 
 var (
 	cvtrb = CVTRBTiming{
-		Name:   "CVT-RB",
-		VMin:   0.00046,
-		HBlank: 160,
+		Name:                  "CVT-RB",
+		MinVBlankMicroseconds: 460,
+		HBlank:                160,
+		HGranularity:          8,
+		MinVFrontPorch:        3,
+		ClockStep:             250_000,
 	}
 
 	cvtrbv2 = CVTRBTiming{
-		Name:   "CVT-RBv2",
-		VMin:   0.00046,
-		HBlank: 80,
+		Name:                  "CVT-RBv2",
+		MinVBlankMicroseconds: 460,
+		HBlank:                80,
+		HGranularity:          1,
+		MinVFrontPorch:        1,
+		VSync:                 8,
+		ClockStep:             1_000,
 	}
 )
 
