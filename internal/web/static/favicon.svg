@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+  <style>
+    :root { color: #7D56F4; }
+    @media (prefers-color-scheme: light) {
+      :root { color: #874BFD; }
+    }
+  </style>
+  <path d="M3 19V9h5v10H3Zm8 5V4h5v20h-5Zm8-8v-4h5v4h-5Z" fill="currentColor"/>
+</svg>
