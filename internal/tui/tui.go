@@ -5,10 +5,10 @@ package tui
 import (
 	"fmt"
 	"log/slog"
-	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/aloababa/gvbc/internal/calculator"
 	"github.com/aloababa/gvbc/internal/video"
 
 	"github.com/76creates/stickers/flexbox"
@@ -228,6 +228,7 @@ func NewModel() *Model {
 
 	// Keep partially edited text visible; getDisplay validates the values before
 	// calculations. Character limits also bound the supported input sizes.
+	defaults := calculator.DefaultInput()
 	var t textinput.Model
 	for i := range m.inputs {
 		t = textinput.New()
@@ -240,17 +241,17 @@ func NewModel() *Model {
 			t.Width = 4
 			t.PromptStyle = focus
 			t.TextStyle = focus
-			t.SetValue("3840")
+			t.SetValue(defaults.Width)
 		case 1:
 			t.Blur()
 			t.CharLimit = 4
 			t.Width = 4
-			t.SetValue("2160")
+			t.SetValue(defaults.Height)
 		case 2:
 			t.Blur()
 			t.CharLimit = 3
 			t.Width = 3
-			t.SetValue("144")
+			t.SetValue(defaults.RefreshRate)
 		}
 		m.inputs[i] = t
 	}
@@ -273,6 +274,9 @@ func NewModel() *Model {
 	m.presetList.SetShowTitle(false)
 	m.presetList.Select(0)
 
+	defaultDisplay, _ := calculator.Parse(defaults)
+	m.colorDepthList.Select(m.getColorDepthIndex(defaultDisplay.ColorDepth))
+	m.timingList.Select(m.getTimingIndex(defaultDisplay.Timing))
 	m.updateDisplay()
 
 	slog.Debug("updated display", slog.Any("display", m.d))
@@ -589,125 +593,50 @@ func renderCellContent(title string, cell *flexbox.Cell, content string) string 
 	return b.String()
 }
 
-// getLowestCompatibleMode chooses the "All" summary row for one version.
-// It prefers the lowest mode that fits uncompressed. If none fits, the current
-// policy selects the highest mode, whether DSC suffices or the row must fail.
-// The row renderer checks the version's DSC support and other capabilities.
-// Sorting is in place, so the shared mode slices also become descending.
-func (m Model) getLowestCompatibleMode(modes []video.TransmissionMode) video.TransmissionMode {
-	if len(modes) == 0 {
-		return nil
-	}
-	sort.Sort(byEffectiveBandwidth(modes))
-	lastMode := modes[0]
-	for _, mode := range modes {
-		if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
-			lastMode = mode
-			continue
-		} else if lastMode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
-			return lastMode
-		} else if mode.MaxCompressedBandwidth(m.d.ColorDepth).Bits >= m.d.Bandwidth().Bits {
-			return mode
-		}
-	}
-	return lastMode
-}
-
-// displayPortTableData expands a selected version's modes or summarizes each
-// version when the "All" sentinel is selected.
+// displayPortTableData formats shared compatibility results for the selected
+// version, or a summary across all versions when the first item is selected.
 func (m Model) displayPortTableData() [][]string {
-	var rows [][]string
+	version := ""
 	if index := m.displayPortList.GlobalIndex(); index > 0 {
-		dp := m.displayPortItems[index].(displayPortListItem).dp
-		for _, mode := range dp.Modes {
-			rows = append(rows, m.displayPortRow(dp, mode))
-		}
-	} else {
-		for _, item := range m.displayPortItems[1:] {
-			dp := item.(displayPortListItem).dp
-			mode := m.getLowestCompatibleMode(dp.Modes)
-			rows = append(rows, m.displayPortRow(dp, mode))
-		}
+		version = m.displayPortItems[index].(displayPortListItem).dp.Version
 	}
-	return rows
+	return tableRows(calculator.DisplayPortRows(m.d, version))
 }
 
-func (m Model) displayPortRow(dp video.DisplayPort, mode video.TransmissionMode) []string {
-	var hdr string
-	if dp.CanHDR(m.d.ColorDepth) {
-		hdr = "Yes"
-	} else {
-		hdr = "No"
-	}
-	var status string
-	if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
-		status = "✅"
-	} else {
-		if dp.DSC {
-			if mode.MaxCompressedBandwidth(m.d.ColorDepth).Bits >= m.d.Bandwidth().Bits {
-				status = "❗ (DSC)"
-			} else {
-				status = "❌ (Bandwidth)"
-				hdr = "No"
-			}
-		} else {
-			status = "❌ (No DSC)"
-			hdr = "No"
-		}
-	}
-	return []string{dp.Version, mode.GetName(),
-		mode.GetBandwidth().String(), mode.EffectiveBandwidth().String(),
-		fmt.Sprintf("%.1f%%", mode.Usage(m.d.Bandwidth())), hdr, status}
-}
-
-// hdmiTableData uses the same summary/expanded distinction as DisplayPort.
 func (m Model) hdmiTableData() [][]string {
-	var rows [][]string
+	version := ""
 	if index := m.hdmiList.GlobalIndex(); index > 0 {
-		hdmi := m.hdmiItems[index].(hdmiListItem).hdmi
-		for _, mode := range hdmi.Modes {
-			rows = append(rows, m.hdmiRow(hdmi, mode))
-		}
-	} else {
-		for _, item := range m.hdmiItems[1:] {
-			hdmi := item.(hdmiListItem).hdmi
-			mode := m.getLowestCompatibleMode(hdmi.Modes)
-			rows = append(rows, m.hdmiRow(hdmi, mode))
-		}
+		version = m.hdmiItems[index].(hdmiListItem).hdmi.Version
 	}
-	return rows
+	return tableRows(calculator.HDMIRows(m.d, version))
 }
 
-func (m Model) hdmiRow(hdmi video.HDMI, mode video.TransmissionMode) []string {
-	var hdr string
-	if hdmi.CanHDR(m.d.ColorDepth) {
-		hdr = "Yes"
-	} else {
-		hdr = "No"
-	}
-	var status string
-	if !hdmi.CanColorDepth(m.d.ColorDepth) {
-		// Spare bandwidth cannot make an unsupported color depth compatible.
-		status = "❌ (Color depth)"
-		hdr = "No"
-	} else if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
-		status = "✅"
-	} else {
-		if hdmi.DSC {
-			if mode.MaxCompressedBandwidth(m.d.ColorDepth).Bits >= m.d.Bandwidth().Bits {
-				status = "❗ (DSC)"
-			} else {
-				status = "❌ (Bandwidth)"
-				hdr = "No"
-			}
-		} else {
-			status = "❌ (No DSC)"
-			hdr = "No"
+// tableRows keeps terminal labels and symbols separate from compatibility rules.
+func tableRows(results []calculator.Row) [][]string {
+	rows := make([][]string, 0, len(results))
+	for _, result := range results {
+		hdr := "No"
+		if result.HDR {
+			hdr = "Yes"
 		}
+		var status string
+		switch result.Status {
+		case calculator.FitsUncompressed:
+			status = "✅"
+		case calculator.RequiresDSC:
+			status = "❗ (DSC)"
+		case calculator.InsufficientBandwidth:
+			status = "❌ (Bandwidth)"
+		case calculator.UnsupportedDSC:
+			status = "❌ (No DSC)"
+		case calculator.UnsupportedColorDepth:
+			status = "❌ (Color depth)"
+		}
+		rows = append(rows, []string{result.Version, result.Mode,
+			result.Maximum.String(), result.Effective.String(),
+			fmt.Sprintf("%.1f%%", result.Usage), hdr, status})
 	}
-	return []string{hdmi.Version, mode.GetName(),
-		mode.GetBandwidth().String(), mode.EffectiveBandwidth().String(),
-		fmt.Sprintf("%.1f%%", mode.Usage(m.d.Bandwidth())), hdr, status}
+	return rows
 }
 
 // updateDisplay records validation errors without replacing the last valid model.
@@ -722,33 +651,19 @@ func (m *Model) updateDisplay() {
 
 // getDisplay combines validated numeric input with the current live selections.
 func (m Model) getDisplay() (video.Display, error) {
-	width, err := parsePositiveInt("Width", m.inputs[0].Value())
-	if err != nil {
-		return video.Display{}, err
+	depth := m.colorDepthItems[m.colorDepthList.GlobalIndex()].(colorDepthListItem).colorDepth
+	timing := m.timingItems[m.timingList.GlobalIndex()].(timingListItem).timing
+	d, errors := calculator.Parse(calculator.Input{
+		Width:       m.inputs[0].Value(),
+		Height:      m.inputs[1].Value(),
+		RefreshRate: m.inputs[2].Value(),
+		ColorDepth:  strconv.Itoa(int(depth)),
+		Timing:      timing.String(),
+	})
+	if errors != nil {
+		return video.Display{}, errors
 	}
-	height, err := parsePositiveInt("Height", m.inputs[1].Value())
-	if err != nil {
-		return video.Display{}, err
-	}
-	refreshRate, err := parsePositiveInt("Refresh rate", m.inputs[2].Value())
-	if err != nil {
-		return video.Display{}, err
-	}
-	return video.Display{
-		Width:       width,
-		Height:      height,
-		RefreshRate: refreshRate,
-		ColorDepth:  m.colorDepthItems[m.colorDepthList.GlobalIndex()].(colorDepthListItem).colorDepth,
-		Timing:      m.timingItems[m.timingList.GlobalIndex()].(timingListItem).timing,
-	}, nil
-}
-
-func parsePositiveInt(field, value string) (int, error) {
-	n, err := strconv.Atoi(value)
-	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%s must be a positive integer", field)
-	}
-	return n, nil
+	return d, nil
 }
 
 // applyPreset synchronizes both text fields and selectors. The Update caller
@@ -877,17 +792,3 @@ func (i presetListItem) Description() string {
 	return fmt.Sprintf("%dHz %s", i.preset.Display.RefreshRate, i.preset.Display.ColorDepth.String())
 }
 func (i presetListItem) FilterValue() string { return i.preset.Name }
-
-type byEffectiveBandwidth []video.TransmissionMode
-
-func (b byEffectiveBandwidth) Len() int {
-	return len(b)
-}
-
-func (b byEffectiveBandwidth) Swap(i, j int) {
-	b[i], b[j] = b[j], b[i]
-}
-
-func (b byEffectiveBandwidth) Less(i, j int) bool {
-	return b[i].EffectiveBandwidth().Bits > b[j].EffectiveBandwidth().Bits
-}
