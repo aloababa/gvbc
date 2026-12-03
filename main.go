@@ -21,6 +21,8 @@ func main() {
 	}
 }
 
+// run configures file logging and starts the calculator in the terminal's
+// alternate screen. fps controls rendering, not the display's video refresh rate.
 func run(debug bool, debugLogFile string, fps int) error {
 	if debug {
 		f, err := tea.LogToFile(debugLogFile, "debug")
@@ -30,6 +32,7 @@ func run(debug bool, debugLogFile string, fps int) error {
 		defer f.Close()
 		slog.SetDefault(slog.New(slog.NewTextHandler(f, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	} else {
+		// Console logs would interfere with Bubble Tea's screen rendering.
 		slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	}
 	m := tui.NewModel()

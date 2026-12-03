@@ -1,10 +1,13 @@
 package video
 
+// Preset gives a display configuration a name for selection in the TUI.
 type Preset struct {
 	Name    string
 	Display Display
 }
 
+// Presets returns a new slice of example configurations, all using 10 bpc and
+// CVT-RBv2. Preset names describe intended use, not guaranteed device support.
 func Presets() []Preset {
 	return []Preset{
 		{

@@ -1,3 +1,5 @@
+// Package tui provides the interactive display bandwidth calculator and its
+// HDMI and DisplayPort compatibility tables.
 package tui
 
 import (
@@ -17,11 +19,14 @@ import (
 	"github.com/charmbracelet/lipgloss/table"
 )
 
+// The fixed panel layout needs room for the form, table columns, and borders.
 const (
 	minScreenWidth  = 170
 	minScreenHeight = 40
 )
 
+// pickerState keeps rendering and keyboard routing on the same menu.
+// pickerNone represents the main form; at most one picker can be open.
 type pickerState int
 
 const (
@@ -33,7 +38,10 @@ const (
 	pickerPresets
 )
 
+// Model implements tea.Model for the calculator. Initialize it with NewModel.
 type Model struct {
+	// Retain the last valid display while fields are edited. displayErr prevents
+	// stale results from being shown when the current input is invalid.
 	d          video.Display
 	displayErr error
 
@@ -66,9 +74,12 @@ type Model struct {
 	presetList  list.Model
 
 	activePicker pickerState
-	focusIndex   int
+	// Form focus is retained while a picker is open: 0–2 are width, height, and
+	// refresh rate; 3–6 are color depth, timing, DisplayPort, and HDMI.
+	focusIndex int
 }
 
+// NewModel initializes the editable defaults, selectors, and compatibility tables.
 func NewModel() *Model {
 	fb := flexbox.NewHorizontal(0, 0)
 	displayCell := flexbox.NewCell(1, 2).SetStyle(flexCell)
@@ -136,6 +147,8 @@ func NewModel() *Model {
 	delegate.Styles.SelectedDesc = focus
 	m.colorDepthList = list.New(m.colorDepthItems, delegate, 0, 0)
 	m.colorDepthList.Styles.FilterCursor = focus
+	// Hiding the filter field does not disable search. All pickers disable
+	// filtering so '/' cannot create an invisible filter or an empty selection.
 	m.colorDepthList.SetShowPagination(false)
 	m.colorDepthList.SetShowFilter(false)
 	m.colorDepthList.SetFilteringEnabled(false)
@@ -162,6 +175,7 @@ func NewModel() *Model {
 	m.timingList.SetShowTitle(false)
 	m.timingList.Select(1)
 
+	// Index zero is the "All" summary, not an actual interface version.
 	m.displayPortItems[0] = displayPortListItem{
 		dp: video.DisplayPort{
 			Version: "All",
@@ -212,6 +226,8 @@ func NewModel() *Model {
 	m.hdmiList.SetShowTitle(false)
 	m.hdmiList.Select(0)
 
+	// Keep partially edited text visible; getDisplay validates the values before
+	// calculations. Character limits also bound the supported input sizes.
 	var t textinput.Model
 	for i := range m.inputs {
 		t = textinput.New()
@@ -274,10 +290,12 @@ func NewModel() *Model {
 	return m
 }
 
+// Init starts the text cursor's blink cycle.
 func (m Model) Init() tea.Cmd {
 	return textinput.Blink
 }
 
+// Update routes events to the visible controls and refreshes calculated results.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -285,6 +303,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.updateScreen(msg.Width, msg.Height)
 		return m, nil
 	case tea.KeyMsg:
+		// Exit remains available when the resize prompt replaces the form.
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
@@ -322,6 +341,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			switch m.activePicker {
 			case pickerPresets:
+				// Continue to the shared validation and table refresh after applying.
 				m.applyPreset(m.presetItems[m.presetList.GlobalIndex()].(presetListItem).preset)
 				m.activePicker = pickerNone
 				m.presetList.Select(0)
@@ -338,6 +358,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			default:
+				// Ordinary picker selections apply live; closing does not undo them.
 				m.activePicker = pickerNone
 				return m, nil
 			}
@@ -363,6 +384,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	cmds := make([]tea.Cmd, 0, len(m.inputs)+5)
+	// Use picker state, not the underlying form focus, to choose the recipient.
 	switch m.activePicker {
 	case pickerNone:
 		if m.focusIndex < len(m.inputs) {
@@ -390,6 +412,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	m.updateDisplay()
 
+	// Invalid input must not leave the previous display's compatibility visible.
 	m.displayPortTable = m.displayPortTable.ClearRows()
 	m.hdmiTable = m.hdmiTable.ClearRows()
 	if m.displayErr == nil {
@@ -400,11 +423,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// updateScreen sizes every picker from the newly calculated cell dimensions.
 func (m *Model) updateScreen(w, h int) {
 	m.screenWidth = w
 	m.screenHeight = h
 	m.flexbox.SetWidth(w)
 	m.flexbox.SetHeight(h)
+	// Flexbox normally defers recalculation until Render. Force it here so list
+	// pagination uses the new dimensions during this same resize event.
 	m.flexbox.ForceRecalculate()
 	listWidth := max(1, m.displayCell.GetWidth())
 	listHeight := max(1, m.displayCell.GetHeight()-10)
@@ -420,8 +446,11 @@ func (m Model) screenTooSmall() bool {
 	return m.screenWidth < minScreenWidth || m.screenHeight < minScreenHeight
 }
 
+// View renders the active form or picker alongside results, or a resize prompt
+// when the terminal cannot accommodate the fixed layout.
 func (m Model) View() string {
 	if m.screenWidth <= 0 || m.screenHeight <= 0 {
+		// Bubble Tea may request a view before the first window-size message.
 		return ""
 	}
 	if m.screenTooSmall() {
@@ -548,6 +577,11 @@ func renderCellContent(title string, cell *flexbox.Cell, content string) string 
 	return b.String()
 }
 
+// getLowestCompatibleMode chooses the "All" summary row for one version.
+// It prefers the lowest mode that fits uncompressed. If none fits, the current
+// policy selects the highest mode, whether DSC suffices or the row must fail.
+// The row renderer checks the version's DSC support and other capabilities.
+// Sorting is in place, so the shared mode slices also become descending.
 func (m Model) getLowestCompatibleMode(modes []video.TransmissionMode) video.TransmissionMode {
 	if len(modes) == 0 {
 		return nil
@@ -567,6 +601,8 @@ func (m Model) getLowestCompatibleMode(modes []video.TransmissionMode) video.Tra
 	return lastMode
 }
 
+// displayPortTableData expands a selected version's modes or summarizes each
+// version when the "All" sentinel is selected.
 func (m Model) displayPortTableData() [][]string {
 	var rows [][]string
 	if index := m.displayPortList.GlobalIndex(); index > 0 {
@@ -612,6 +648,7 @@ func (m Model) displayPortRow(dp video.DisplayPort, mode video.TransmissionMode)
 		fmt.Sprintf("%.1f%%", mode.Usage(m.d.Bandwidth())), hdr, status}
 }
 
+// hdmiTableData uses the same summary/expanded distinction as DisplayPort.
 func (m Model) hdmiTableData() [][]string {
 	var rows [][]string
 	if index := m.hdmiList.GlobalIndex(); index > 0 {
@@ -638,6 +675,7 @@ func (m Model) hdmiRow(hdmi video.HDMI, mode video.TransmissionMode) []string {
 	}
 	var status string
 	if !hdmi.CanColorDepth(m.d.ColorDepth) {
+		// Spare bandwidth cannot make an unsupported color depth compatible.
 		status = "❌ (Color depth)"
 		hdr = "No"
 	} else if mode.EffectiveBandwidth().Bits >= m.d.Bandwidth().Bits {
@@ -660,6 +698,8 @@ func (m Model) hdmiRow(hdmi video.HDMI, mode video.TransmissionMode) []string {
 		fmt.Sprintf("%.1f%%", mode.Usage(m.d.Bandwidth())), hdr, status}
 }
 
+// updateDisplay records validation errors without replacing the last valid model.
+// Rendering must consult displayErr before using that model's calculated values.
 func (m *Model) updateDisplay() {
 	d, err := m.getDisplay()
 	m.displayErr = err
@@ -668,6 +708,7 @@ func (m *Model) updateDisplay() {
 	}
 }
 
+// getDisplay combines validated numeric input with the current live selections.
 func (m Model) getDisplay() (video.Display, error) {
 	width, err := parsePositiveInt("Width", m.inputs[0].Value())
 	if err != nil {
@@ -698,6 +739,8 @@ func parsePositiveInt(field, value string) (int, error) {
 	return n, nil
 }
 
+// applyPreset synchronizes both text fields and selectors. The Update caller
+// subsequently revalidates the form and rebuilds the result tables.
 func (m *Model) applyPreset(p video.Preset) {
 	m.d = p.Display
 	m.inputs[0].SetValue(strconv.Itoa(m.d.Width))
