@@ -17,6 +17,11 @@ import (
 	"github.com/charmbracelet/lipgloss/table"
 )
 
+const (
+	minScreenWidth  = 170
+	minScreenHeight = 40
+)
+
 type pickerState int
 
 const (
@@ -280,9 +285,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.updateScreen(msg.Width, msg.Height)
 		return m, nil
 	case tea.KeyMsg:
-		switch s := msg.String(); s {
-		case "ctrl+c":
+		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		if m.screenTooSmall() {
+			return m, nil
+		}
+		switch s := msg.String(); s {
 		case "tab", "up", "down":
 			if m.activePicker == pickerNone {
 				if s == "up" {
@@ -407,7 +416,25 @@ func (m *Model) updateScreen(w, h int) {
 	slog.Debug("screen updated", slog.Int("width", w), slog.Int("height", h))
 }
 
+func (m Model) screenTooSmall() bool {
+	return m.screenWidth < minScreenWidth || m.screenHeight < minScreenHeight
+}
+
 func (m Model) View() string {
+	if m.screenWidth <= 0 || m.screenHeight <= 0 {
+		return ""
+	}
+	if m.screenTooSmall() {
+		message := fmt.Sprintf(
+			"Terminal too small\n\nRequired: %d columns x %d rows\nCurrent: %d columns x %d rows\n\nResize the terminal to continue.\nPress Ctrl+C to exit.",
+			minScreenWidth, minScreenHeight, m.screenWidth, m.screenHeight,
+		)
+		return lipgloss.NewStyle().
+			Width(m.screenWidth).Height(m.screenHeight).
+			MaxWidth(m.screenWidth).MaxHeight(m.screenHeight).
+			Align(lipgloss.Center, lipgloss.Center).
+			Render(message)
+	}
 	var displayPortContent, hdmiContent string
 	if m.displayErr == nil {
 		displayPortContent = m.displayPortTable.Render()

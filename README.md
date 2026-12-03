@@ -18,6 +18,7 @@ The **Go Video Bandwidth Calculator** is a command-line application written in G
 ### Prerequisites
 
 - Go 1.25.1 or later installed on your system.
+- A terminal at least 170 columns wide and 40 rows high. Smaller windows show a resize prompt.
 
 ### Install using go
 
