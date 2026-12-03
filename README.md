@@ -122,7 +122,7 @@ go run .
 go run . web --addr 127.0.0.1:8080
 ```
 
-There are currently no committed automated tests; `go test ./...` checks that the packages compile. When changing calculations or TUI behavior, also verify representative inputs, picker navigation, invalid-input recovery, and terminal resizing interactively. For web changes, check live updates, preset application, interface filters, invalid-input recovery, narrow layouts, and ordinary form submission with JavaScript disabled. Compare equivalent configurations in both interfaces.
+Automated tests cover video timings, bandwidth and DSC estimates, interface capacities, input validation, and compatibility decisions. Run `go test -race ./internal/video ./internal/calculator` to also check concurrent compatibility calculations. The TUI and web interface still require interactive checks: verify picker navigation, invalid-input recovery, and terminal resizing in the TUI; check live updates, preset application, interface filters, narrow layouts, and ordinary form submission with JavaScript disabled in the web interface. Compare equivalent configurations in both interfaces.
 
 ## License
 
