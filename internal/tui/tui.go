@@ -297,6 +297,7 @@ func (m Model) Init() tea.Cmd {
 
 // Update routes events to the visible controls and refreshes calculated results.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var resumeCursor tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		slog.Debug("received tea.WindowSizeMsg message")
@@ -343,8 +344,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case pickerPresets:
 				// Continue to the shared validation and table refresh after applying.
 				m.applyPreset(m.presetItems[m.presetList.GlobalIndex()].(presetListItem).preset)
-				m.activePicker = pickerNone
-				m.presetList.Select(0)
+				resumeCursor = m.closePicker()
 			case pickerNone:
 				switch m.focusIndex {
 				case 3:
@@ -359,31 +359,27 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			default:
 				// Ordinary picker selections apply live; closing does not undo them.
-				m.activePicker = pickerNone
-				return m, nil
+				return m, m.closePicker()
 			}
 		case "p":
 			switch m.activePicker {
 			case pickerNone:
 				m.activePicker = pickerPresets
 			case pickerPresets:
-				m.activePicker = pickerNone
+				return m, m.closePicker()
 			default:
 				return m, nil
 			}
 			m.presetList.Select(0)
 			return m, nil
 		case "esc":
-			if m.activePicker == pickerPresets {
-				m.presetList.Select(0)
-			}
-			m.activePicker = pickerNone
-			return m, nil
+			return m, m.closePicker()
 		}
 	}
 
 	var cmd tea.Cmd
 	cmds := make([]tea.Cmd, 0, len(m.inputs)+5)
+	cmds = append(cmds, resumeCursor)
 	// Use picker state, not the underlying form focus, to choose the recipient.
 	switch m.activePicker {
 	case pickerNone:
@@ -421,6 +417,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+// closePicker restores the form and restarts the focused input's cursor. A blink
+// message may have been consumed while the picker was receiving input events.
+func (m *Model) closePicker() tea.Cmd {
+	if m.activePicker == pickerNone {
+		return nil
+	}
+	if m.activePicker == pickerPresets {
+		m.presetList.Select(0)
+	}
+	m.activePicker = pickerNone
+	if m.focusIndex < len(m.inputs) {
+		return m.inputs[m.focusIndex].Focus()
+	}
+	return nil
 }
 
 // updateScreen sizes every picker from the newly calculated cell dimensions.
