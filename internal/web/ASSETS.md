@@ -1,6 +1,8 @@
 # Browser assets
 
-Templates, CSS, and JavaScript are embedded in the Go binary. There is no frontend build step or runtime CDN dependency.
+Templates, CSS, JavaScript, and the SVG favicon are embedded in the Go binary. There is no frontend build step or runtime CDN dependency.
+
+`static/favicon.svg` uses the header's GVBC logo and matches its light and dark purple accent colors.
 
 `static/htmx.min.js` is the unmodified **htmx 2.0.11** distribution from:
 
